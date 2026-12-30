@@ -7,6 +7,7 @@ import { PlanMilestonesViewer } from "../components/PlanMilestonesViewer";
 import { AnubhavFeed } from "../components/AnubhavFeed";
 import { RichText } from "../components/RichText";
 import { formatEnglishNumber, parseLocaleNumber } from "../utils/numbers";
+import { InfographicModal } from "../components/InfographicModal";
 import { VillageView, VILLAGE_PROFILE_SECTIONS } from "./VillageView";
 
 const TABS = ["Dashboard", "Onboard", "Proposals", "Org", "MoU", "Plans", "Status", "Funding", "Users", "Anubhav"];
@@ -786,6 +787,14 @@ function ProposalsTab() {
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [infographicsEnabled, setInfographicsEnabled] = useState(false);
+  const [showInfographic, setShowInfographic] = useState(false);
+
+  useEffect(() => {
+    api.getInfographicsConfig()
+      .then((cfg) => setInfographicsEnabled(Boolean(cfg?.enabled)))
+      .catch(() => setInfographicsEnabled(false));
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -807,6 +816,22 @@ function ProposalsTab() {
       const updated = await api.listProposals();
       setProposals(updated);
       setSelected(updated.find((p) => p.id === selected.id) || null);
+    } catch (err) { alert(err.message); }
+  }
+
+  async function removeProposal() {
+    const ok = window.confirm(
+      `Delete the proposal for ${selected.village_name}?\n\n` +
+      "This permanently deletes the proposal, its amendments, and the village's project plans (baseline and WIP). " +
+      "The village is reset to the start and can submit a new proposal.\n\n" +
+      "Status updates, messages, MoUs, funding and evidence are kept. This cannot be undone."
+    );
+    if (!ok) return;
+    try {
+      await api.deleteProposal(selected.id);
+      setProposals((prev) => prev.filter((p) => p.id !== selected.id));
+      setSelected(null);
+      setNotes("");
     } catch (err) { alert(err.message); }
   }
 
@@ -889,7 +914,19 @@ function ProposalsTab() {
                 </>
               )}
               <ExportDriveButton onExport={() => api.exportProposal(selected.id)} />
+              {infographicsEnabled && (
+                <button onClick={() => setShowInfographic(true)} className="btn-sm bg-purple-600">Infographics</button>
+              )}
+              <button onClick={removeProposal} className="btn-sm bg-red-700 ml-auto">Delete Proposal</button>
             </div>
+            {showInfographic && (
+              <InfographicModal
+                key={selected.id}
+                title={selected.village_name}
+                onGenerate={() => api.generateProposalInfographic(selected.id)}
+                onClose={() => setShowInfographic(false)}
+              />
+            )}
             <VillageChannel villageId={selected.village_id} />
             <EvidencePanel villageId={selected.village_id} />
           </div>

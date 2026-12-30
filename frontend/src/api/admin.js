@@ -41,6 +41,7 @@ export const reviewProposal = (id, notes) => patch(`/admin/proposals/${id}/revie
 export const acceptProposal = (id, notes) => patch(`/admin/proposals/${id}/accept`, { notes });
 export const requestAmendment = (id, notes) => patch(`/admin/proposals/${id}/request-amendment`, { notes });
 export const declineProposal = (id, notes) => patch(`/admin/proposals/${id}/decline`, { notes });
+export const deleteProposal = (id) => del(`/admin/proposals/${id}`);
 
 export const listPlans = () => get("/admin/plans");
 export const getPlan = (id) => get(`/admin/plans/${id}`);
@@ -54,6 +55,11 @@ export const listStatusUpdates = (villageId) => get(`/admin/status-updates${vill
 export const exportProposal = (id) => {
   const lang = localStorage.getItem("pancham_lang") || "mr";
   return download(`/admin/export/proposals/${id}?lang=${lang}`, "POST");
+};
+export const getInfographicsConfig = () => get("/admin/infographics/config");
+export const generateProposalInfographic = (id) => {
+  const lang = localStorage.getItem("pancham_lang") || "mr";
+  return post(`/admin/infographics/proposals/${id}?lang=${lang}`);
 };
 export const exportPlan = (id) => download(`/admin/export/plans/${id}`, "POST");
 export const publishUpdate = (id) => patch(`/admin/status-updates/${id}/publish`);

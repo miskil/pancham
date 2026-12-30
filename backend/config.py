@@ -25,6 +25,18 @@ class Settings(BaseSettings):
     smtp_from_email: str = "no-reply@pancham.app"
     smtp_use_tls: bool = True
 
+    # Proposal infographics (Claude). Button is shown only when enabled + key set.
+    infographics_enabled: bool = False
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    infographics_effort: str = "medium"
+    infographics_max_tokens: int = 32000
+    # Comma-separated admin usernames allowed to generate; empty = all admins
+    infographics_allowed_admins: str = ""
+    # Optional prompt override: inline text, or path to a file containing the prompt
+    infographics_prompt: str = ""
+    infographics_prompt_file: str = ""
+
     @field_validator("database_url", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

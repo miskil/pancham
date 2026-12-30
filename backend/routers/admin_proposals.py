@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, delete, update
 from sqlalchemy.orm import selectinload
 from ..db import get_db
-from ..models.proposal import Proposal
+from ..models.proposal import Proposal, ProposalAmendment
+from ..models.plan import ProjectPlan
 from ..models.village import Village
 from ..auth import require_role
 
@@ -125,3 +126,29 @@ async def request_amendment(proposal_id: str, body: ReviewRequest, db: AsyncSess
 @router.patch("/{proposal_id}/decline")
 async def decline_proposal(proposal_id: str, body: ReviewRequest, db: AsyncSession = Depends(get_db), _=Depends(admin_only)):
     return await _transition_proposal(proposal_id, "DECLINED", body.notes, db)
+
+
+@router.delete("/{proposal_id}")
+async def delete_proposal(proposal_id: str, db: AsyncSession = Depends(get_db), _=Depends(admin_only)):
+    """Delete a proposal and everything derived from it: amendments and the
+    village's project plans (baseline + WIP). Resets the village to CREATED so
+    it can submit a fresh proposal. Village-level data (status updates,
+    channel, MoUs, funding, evidence, users) is kept."""
+    result = await db.execute(
+        select(Proposal).options(selectinload(Proposal.village)).where(Proposal.id == proposal_id)
+    )
+    p = result.scalar_one_or_none()
+    if not p:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    village = p.village
+
+    await db.execute(delete(ProposalAmendment).where(ProposalAmendment.proposal_id == p.id))
+    # WIP plans reference their baseline via created_from_plan_id; clear before deleting.
+    await db.execute(
+        update(ProjectPlan).where(ProjectPlan.village_id == village.id).values(created_from_plan_id=None)
+    )
+    await db.execute(delete(ProjectPlan).where(ProjectPlan.village_id == village.id))
+    await db.execute(delete(Proposal).where(Proposal.id == p.id))
+    village.internal_status = "CREATED"
+    await db.commit()
+    return {"ok": True}
